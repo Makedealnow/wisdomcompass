@@ -1169,6 +1169,30 @@ function categoryOf(question) {
   return cat;
 }
 
+// Topic area for the after-answer email invitation (trial, Dec 5, 2026 —
+// Jeff approved): the chat page offers the visitor a follow-up email on
+// the topic of the answer they just received, and the subscription is
+// tagged with this area in Kit (topic-debt, topic-marriage, ...). The
+// area is derived from the same signals the question log records — the
+// search's topics for the answer and the broad category — narrowed to
+// the areas that have a follow-up email behind them; anything else is
+// "general". Sensitive questions return null, exactly as the category's
+// own flag requires: no offers are ever attached to them, and the chat
+// page shows no invitation when this is null (crisis and small-talk /
+// steering turns are also null — the caller gates those itself).
+function topicAreaOf(question, topics, category) {
+  if (!category || category.includes("sensitive")) return null;
+  const q = String(question || "").toLowerCase();
+  const topicSet = (topics || []).map((t) => String(t).toLowerCase());
+  const hasTopic = (...names) => names.some((n) => topicSet.some((t) => t.includes(n)));
+  if (hasTopic("forgiveness")) return "forgiveness";
+  if (/\b(lost (my|the) job|fired|laid off|layoff|layoffs|unemploy\w*|job loss|lost my income|let go from)\b/.test(q)) return "job-loss";
+  if (hasTopic("debt", "borrowing", "lending") || category === "Money") return "debt";
+  if (hasTopic("marriage", "husband", "wife") || category === "Family & Marriage") return "marriage";
+  if (hasTopic("anxiety", "care", "peace", "fear") || /\b(anxious|anxiety|worri\w*|afraid|can'?t sleep|cannot sleep)\b/.test(q)) return "anxiety";
+  return "general";
+}
+
 
 // ---- Gemini reader + explainer step (Nov 8, 2026) ----
 // Jeff's standard, set Nov 8, 2026 after his own test of the site: for
@@ -1882,6 +1906,12 @@ async function handleChatTurn(req, res) {
   try {
     waitUntil(pendingLog);
   } catch { /* non-Vercel run: the append still proceeds on its own */ }
+  // The after-answer email invitation's topic (see topicAreaOf): only a
+  // real answer turn carries one — never a crisis, greeting, or steering
+  // turn, and never a sensitive question.
+  const topicArea = (crisis || greetingReply || steerReply)
+    ? null
+    : topicAreaOf(message, answer.meta && answer.meta.topics, categoryOf(message));
   return res.status(200).json({
     chat: true,
     reply,
@@ -1893,6 +1923,7 @@ async function handleChatTurn(req, res) {
     passages: panel,
     composed,
     crisis,
+    topicArea,
     // Present ONLY on a busy-fallback turn (see busyFallback above);
     // composed, small-talk, and crisis responses never carry it.
     ...(busyFallback ? { busy: true } : {}),

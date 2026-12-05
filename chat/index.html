@@ -49,6 +49,14 @@
 .chat-send{font-size:19px;min-height:60px;flex:1 1 230px}
 #chatNew{min-height:60px}
 @media(max-width:860px){.bubble{max-width:95%}.chat-log{max-height:58vh}}
+.email-capture{max-width:840px;margin:20px auto 0}
+.email-capture h2{margin:0 0 8px;font-size:clamp(24px,3.4vw,32px)}
+.email-capture p{line-height:1.6;margin:0 0 14px}
+.email-capture-row{display:flex;flex-wrap:wrap;gap:12px}
+.email-capture-row input{flex:1 1 260px;min-height:60px;border:1px solid #e5ded1;border-radius:15px;padding:14px 16px;font:inherit;font-size:18px;background:#fff}
+.email-capture-row button{min-height:60px;font-size:19px;flex:0 1 230px}
+.email-capture-msg{min-height:20px;margin:10px 0 0}
+.email-capture-thanks{font-weight:700;color:#1e3a5f}
 </style>
 </head><body>
 <header class="site-header"><a class="logo" href="/">WisdomCompass</a><nav class="nav"><a href="/">Home</a><a href="/hannah">Watch Hannah</a><a href="/guidance">Decision Guidance</a><a href="/about">About</a><a href="/business-partners">Partners</a><a class="nav-cta" href="/guidance">Free Guidance</a></nav></header>
@@ -81,6 +89,19 @@
 <p class="microcopy" id="chatStatus" style="min-height:20px"></p>
 <p class="microcopy">WisdomCompass gives biblical guidance only &mdash; not professional, medical, legal, or emergency advice. If you are in crisis, call or text <strong>988</strong> any time, free. Passages are shown in the translation you choose at the top of this page; your choice is remembered on this device.</p>
 </div>
+</section>
+<section class="panel email-capture" id="emailCapture" hidden>
+<h2>Want more on this topic?</h2>
+<p>We'd be honored if you'd share your email. We'd love to send you more on this topic, and Hannah's answer of the week each Friday. We respect your privacy — no spam, no junk, ever, and we never share your information. Unsubscribe anytime.</p>
+<form id="emailCaptureForm" novalidate>
+<label for="emailCaptureInput">Your email</label>
+<div class="email-capture-row">
+<input type="email" id="emailCaptureInput" name="email" autocomplete="email" placeholder="you@example.com">
+<button class="button primary" id="emailCaptureBtn" type="submit">Send me more</button>
+</div>
+<p class="microcopy email-capture-msg" id="emailCaptureMsg"></p>
+</form>
+<p class="email-capture-thanks" id="emailCaptureThanks" hidden>Thank you! Please check your inbox to confirm your subscription.</p>
 </section>
 </section></main>
 <footer class="site-footer"><div><a class="logo" href="/">WisdomCompass</a><p>Decisions Matter</p><p class="tiny">Practical decision guidance rooted in timeless Biblical principles. Not professional, legal, medical, financial, mental health, or emergency advice.</p></div><div class="footer-links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/disclaimer">Disclaimer</a></div></footer>
@@ -213,6 +234,11 @@ async function sendChat() {
     if (!response.ok || !data.reply) throw new Error(data.error || "Unable to answer just now.");
     thinking.remove();
     const bubble = addHannahBubble(data);
+    // The after-answer email invitation (trial, Dec 5, 2026): shown
+    // only once a real answer is on screen, carrying that answer's
+    // topic. The API returns no topic for crisis, greeting, steering,
+    // or sensitive turns, so the invitation never appears then.
+    if (!data.crisis && data.topicArea) { latestTopicArea = data.topicArea; showEmailCapture(); }
     // The exchange's passage set is kept with it: the Bible-text
     // switch re-asks this question with these very passages pinned,
     // so the same answer comes back in the other translation (see
@@ -243,6 +269,8 @@ chatNew.addEventListener("click", () => {
   lastExchange = null;
   chatLog.innerHTML = "";
   chatStatus.textContent = "";
+  latestTopicArea = null;
+  if (emailCapture && !emailSubscribed) emailCapture.hidden = true;
   addGreeting();
   chatInput.focus();
 });
@@ -375,6 +403,99 @@ async function switchTranslation(t) {
 if (transBsb) transBsb.addEventListener("click", () => switchTranslation("bsb"));
 if (transKjv) transKjv.addEventListener("click", () => switchTranslation("kjv"));
 paintTransButtons();
+
+// ---- After-answer email invitation (trial, Dec 5, 2026) ----
+// Jeff approved this trial: after Hannah answers, a visitor may share
+// an email to receive more on that answer's topic, plus Hannah's
+// answer of the week each Friday. The block sits below the chat panel
+// and is revealed only after a real answer arrives (the API sends a
+// topic area with real answers only). Subscribing joins Kit form
+// 10236099, "WisdomCompass — Hannah's Weekly Answer" — the same list
+// the Friday email sends to. The subscription is also tagged with the
+// answer's topic area (topic-debt, topic-marriage, ...) so the topic
+// follow-up email can be sent. Tagging uses the Kit account's PUBLIC
+// API key and the topic tag IDs, filled in below once the tags exist
+// in Kit (see the trial build note's Kit setup steps); until then the
+// form subscription still lands on the list, untagged.
+const KIT_FORM_ID = "10236099";
+const KIT_TAGGING = { apiKey: "", tags: { debt: "", marriage: "", "job-loss": "", anxiety: "", forgiveness: "", general: "" } };
+const emailCapture = document.getElementById("emailCapture");
+const emailCaptureForm = document.getElementById("emailCaptureForm");
+const emailCaptureInput = document.getElementById("emailCaptureInput");
+const emailCaptureBtn = document.getElementById("emailCaptureBtn");
+const emailCaptureMsg = document.getElementById("emailCaptureMsg");
+const emailCaptureThanks = document.getElementById("emailCaptureThanks");
+let latestTopicArea = null;
+let emailSubscribed = false;
+try { emailSubscribed = sessionStorage.getItem("wcEmailSubscribed") === "1"; } catch (e) {}
+
+function showEmailCapture() {
+  if (!emailCapture) return;
+  if (emailSubscribed) {
+    emailCaptureForm.hidden = true;
+    emailCaptureThanks.hidden = false;
+  }
+  emailCapture.hidden = false;
+}
+
+async function kitSubscribe(email) {
+  const body = new URLSearchParams({ email_address: email });
+  try {
+    await fetch("https://app.kit.com/forms/" + KIT_FORM_ID + "/subscriptions", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+      body: body.toString()
+    });
+    return true;
+  } catch (e) {
+    // A cross-origin read can fail even when Kit recorded the
+    // subscription; one opaque retry, then treat the send as done —
+    // Kit's double opt-in email is the real confirmation either way.
+    try {
+      await fetch("https://app.kit.com/forms/" + KIT_FORM_ID + "/subscriptions", {
+        method: "POST", mode: "no-cors",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString()
+      });
+      return true;
+    } catch (e2) { return false; }
+  }
+}
+
+function kitTag(email, area) {
+  const tagId = KIT_TAGGING.tags[area] || KIT_TAGGING.tags.general || "";
+  if (!KIT_TAGGING.apiKey || !tagId) return;
+  fetch("https://api.convertkit.com/v3/tags/" + tagId + "/subscribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ api_key: KIT_TAGGING.apiKey, email: email })
+  }).catch(() => {});
+}
+
+if (emailCaptureForm) {
+  emailCaptureForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = emailCaptureInput.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      emailCaptureMsg.textContent = "Please enter a valid email address.";
+      emailCaptureInput.focus();
+      return;
+    }
+    emailCaptureBtn.disabled = true;
+    emailCaptureMsg.textContent = "Sending\u2026";
+    const ok = await kitSubscribe(email);
+    if (!ok) {
+      emailCaptureBtn.disabled = false;
+      emailCaptureMsg.textContent = "That didn't go through — please check your connection and try again.";
+      return;
+    }
+    kitTag(email, latestTopicArea || "general");
+    emailSubscribed = true;
+    try { sessionStorage.setItem("wcEmailSubscribed", "1"); } catch (err) {}
+    emailCaptureForm.hidden = true;
+    emailCaptureThanks.hidden = false;
+  });
+}
 
 addGreeting();
 </script>
