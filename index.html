@@ -19,70 +19,13 @@
 <main>
 <style>.wc-welcome-band{padding-top:20px;padding-bottom:4px;text-align:center}.wc-welcome-band .page-lead{margin-left:auto;margin-right:auto}.wc-welcome-band+.wc-hero-refresh{padding-top:30px}@media(max-width:860px){.wc-welcome-band{padding-top:16px;padding-bottom:2px}}</style>
 <section class="section wc-welcome-band"><div style="position:relative;width:100%;max-width:340px;margin:0 auto"><video id="wc-welcome-video" autoplay muted playsinline preload="auto" poster="media/welcome-intro-poster.jpg" src="media/guide-01-welcome.mp4" style="display:block;width:100%;aspect-ratio:2/3;border-radius:16px;background:#0f172a"></video><button id="wc-sound-btn" type="button" style="position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#10243e;color:#fff;border:0;border-radius:999px;padding:10px 20px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap">🔊 Tap for sound</button></div><p class="tiny" style="text-align:center;margin-top:12px">Welcome video with an AI-generated presenter.</p></section>
-<section class="section"><div class="cta-panel"><p class="eyebrow">Hannah Recommends</p><h2>A teaching I want you to hear</h2><div style="max-width:340px;margin:4px auto 0"><video controls preload="metadata" playsinline style="display:block;width:100%;border-radius:16px;background:#0f172a" src="/media/hannah-discerning-spirit.mp4"></video><p class="tiny" style="text-align:center;margin-top:10px">Video with an AI-generated presenter.</p></div><p style="margin-top:26px"><a class="button primary" id="wc-stanley-link" href="https://www.intouch.org/watch/sermons/the-power-of-a-discerning-spirit" target="_blank" rel="noopener noreferrer">Watch &ldquo;The Power of a Discerning Spirit&rdquo; &mdash; In Touch Ministries</a></p><p class="tiny" style="text-align:center;margin-top:10px">After you tap this link, your back button will always bring you back here.</p></div></section>
-<style>.wc-rate-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:rgba(255,253,248,.97);border-top:1px solid #e5ded1;box-shadow:0 -8px 24px rgba(30,58,95,.12);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}.wc-rate-bar[hidden]{display:none}.wc-rate-in{position:relative;max-width:680px;margin:0 auto;padding-right:30px}#wc-rate-body{display:flex;align-items:center;justify-content:center;gap:8px 12px;flex-wrap:wrap}#wc-rate-body[hidden]{display:none}#wc-rate-body p{margin:0;font-weight:700;color:#142a45;text-align:center}.wc-rate-row{display:flex;gap:8px}.wc-rate-row .button{min-height:44px;padding:8px 14px}#wc-rate-thanks{font-weight:700;color:#142a45;text-align:center}.wc-rate-x{position:absolute;top:50%;right:0;transform:translateY(-50%);background:transparent;border:0;color:#667085;font-size:20px;line-height:1;min-height:auto;padding:6px 4px;cursor:pointer}@media(max-width:560px){#wc-rate-body p{flex:1 1 100%}.wc-rate-x{top:0;transform:none}}</style>
-<div class="wc-rate-bar" id="wc-stanley-prompt" hidden role="group" aria-label="Rate the Charles Stanley video"><div class="wc-rate-in"><div id="wc-rate-body"><p>Did you like the Charles Stanley video?</p><div class="wc-rate-row"><button type="button" class="button secondary" id="wc-rate-up" aria-label="Yes" style="font-size:22px">&#128077;</button><button type="button" class="button secondary" id="wc-rate-down" aria-label="No" style="font-size:22px">&#128078;</button></div></div><p id="wc-rate-thanks" hidden style="margin:0">Thanks.</p><button type="button" class="wc-rate-x" id="wc-rate-no" aria-label="No thanks">&times;</button></div></div>
-<script>(function(){
-var CLICK='wcStanleyClick',DONE='wcStanleyDone',MIN=1*60*1000;
-var link=document.getElementById('wc-stanley-link');
-var card=document.getElementById('wc-stanley-prompt');
-function get(k){try{return localStorage.getItem(k);}catch(e){return null;}}
-function set(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-function del(k){try{localStorage.removeItem(k);}catch(e){}}
-function send(payload){
-  var body;
-  try{body=JSON.stringify(payload);}catch(e){return;}
-  try{
-    if(navigator.sendBeacon&&navigator.sendBeacon('/api/stanley',new Blob([body],{type:'application/json'})))return;
-  }catch(e){}
-  try{fetch('/api/stanley',{method:'POST',headers:{'Content-Type':'application/json'},body:body,keepalive:true}).catch(function(){});}catch(e){}
-}
-if(link){link.addEventListener('click',function(){
-  send({event:'click'});
-  if(!get(DONE))set(CLICK,String(Date.now()));
-});}
-var shown=false,timer=null;
-function stopTimer(){if(timer){clearInterval(timer);timer=null;}}
-function eligible(){
-  if(get(DONE))return false;
-  var t=parseInt(get(CLICK)||'',10);
-  return !!t&&!isNaN(t)&&(Date.now()-t)>=MIN;
-}
-function maybeShow(){
-  if(shown||!card)return;
-  if(!eligible())return;
-  shown=true;
-  card.hidden=false;
-  stopTimer();
-}
-function dismiss(){
-  set(DONE,'1');del(CLICK);
-  if(card)card.hidden=true;
-  stopTimer();
-}
-function rate(v){
-  send({event:'rating',value:v});
-  set(DONE,'1');del(CLICK);
-  stopTimer();
-  var body=document.getElementById('wc-rate-body'),thanks=document.getElementById('wc-rate-thanks');
-  if(body)body.hidden=true;
-  if(thanks)thanks.hidden=false;
-  setTimeout(function(){if(card)card.hidden=true;},3500);
-}
-var up=document.getElementById('wc-rate-up'),down=document.getElementById('wc-rate-down'),no=document.getElementById('wc-rate-no');
-if(up)up.addEventListener('click',function(){rate('up');});
-if(down)down.addEventListener('click',function(){rate('down');});
-if(no)no.addEventListener('click',dismiss);
-maybeShow();
-document.addEventListener('visibilitychange',function(){if(!document.hidden)maybeShow();});
-window.addEventListener('focus',maybeShow);
-window.addEventListener('pageshow',function(){maybeShow();});
-timer=setInterval(function(){if(!document.hidden)maybeShow();},15000);
-})();</script>
+<section class="section" id="grand-feature"><div class="cta-panel"><p class="eyebrow">New This Week</p><h2>He Just Wanted to Pray at Home</h2><div style="max-width:340px;margin:4px auto 0"><a href="/grand" aria-label="Watch Hannah tell the story of Daniel Grand"><img src="/grand-cover.jpg" alt="Hannah — He Just Wanted to Pray at Home" style="display:block;width:100%;border-radius:16px"></a></div><p class="page-lead" style="margin-left:auto;margin-right:auto;max-width:560px">A man invited a few friends to pray in his own living room — and his city told him he needed a permit. This December the Supreme Court heard his case. Hannah tells the story, and why we are praying for our country and its leaders.</p><p style="margin-top:20px"><a class="button primary" href="/grand">Watch the Story</a></p></div></section>
 <script>(function(){var v=document.getElementById('wc-welcome-video'),b=document.getElementById('wc-sound-btn');if(!v||!b)return;b.addEventListener('click',function(){v.currentTime=0;v.muted=false;v.play();b.style.display='none';});v.addEventListener('ended',function(){if(v.muted){b.style.display='';}});})();</script>
 <section class="section" id="ask"><div class="center-narrow"><p class="eyebrow">Free Guidance</p><h2>Ask Hannah your question</h2><p style="margin-top:26px"><a class="button primary" href="/chat">Chat with Hannah &mdash; ask out loud</a></p><p class="microcopy" style="max-width:560px;margin-left:auto;margin-right:auto">One question box for the whole site: Hannah&rsquo;s chat. Type your question, or say it out loud &mdash; she gives the answer.</p></div></section>
 <section class="section" id="watch"><p class="eyebrow">Watch Hannah</p><h2>Hannah answers real questions</h2><p class="page-lead">Short videos, straight from Scripture. Watch one — then ask your own question about the same thing.</p>
 <div class="watch-grid">
+<article class="video-card"><video controls preload="metadata" playsinline src="/media/hannah-discerning-spirit.mp4"></video><h3>A Teaching from Charles Stanley</h3><p>Hannah introduces &ldquo;The Power of a Discerning Spirit.&rdquo;</p><a class="button secondary" href="https://www.intouch.org/watch/sermons/the-power-of-a-discerning-spirit" target="_blank" rel="noopener noreferrer">Watch at In Touch Ministries</a></article>
+
 <article class="video-card"><video controls preload="none" playsinline poster="media/reel-01-cover.jpg" src="media/reel-01-anxiety-peace.mp4"></video><h3>Anxious About the Future</h3><p>How do you find peace — and decide well?</p><a class="button secondary" href="/chat?q=What%20does%20the%20Bible%20say%20about%20being%20anxious%20about%20the%20future%3F">Ask about this</a></article>
 <article class="video-card"><video controls preload="none" playsinline poster="media/reel-02-cover.jpg" src="media/reel-02-debt.mp4"></video><h3>Deep in Debt</h3><p>What the Bible says when you owe more than you can pay.</p><a class="button secondary" href="/chat?q=What%20does%20the%20Bible%20say%20about%20being%20deep%20in%20debt%3F">Ask about this</a></article>
 <article class="video-card"><video controls preload="none" playsinline poster="media/reel-03-cover.jpg" src="media/reel-03-forgiveness.mp4"></video><h3>Forgiveness</h3><p>Someone hurt you. How do you forgive them?</p><a class="button secondary" href="/chat?q=What%20does%20the%20Bible%20say%20about%20forgiving%20someone%20who%20hurt%20me%3F">Ask about this</a></article>
